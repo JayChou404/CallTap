@@ -8,6 +8,11 @@
 
 namespace calltap {
 
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4324) // Intentional cache-line alignment padding
+#endif
+
 // Wait-free single-producer, single-consumer (SPSC) ring buffer for real-time audio threads.
 // Capacity must be a power of two. Zero dynamic allocations after construction; cache-line padded
 // head/tail indices prevent false sharing between capture and mixer cores.
@@ -106,5 +111,9 @@ private:
     alignas(64) std::atomic<size_t> tail_{0};
     alignas(64) std::atomic<uint64_t> dropped_{0};
 };
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 } // namespace calltap
