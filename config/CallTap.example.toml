@@ -1,0 +1,79 @@
+# CallTap — Windows 11 系统级进程定向双声道自动通话录音器配置文件
+# 将此文件重命名为 CallTap.toml 并与 CallTap.exe 放在同一目录即可使用。
+# 首次直接运行 CallTap.exe 也会自动生成本配置文件。
+# Windows 路径建议使用单引号（字面量字符串，无需转义反斜杠），例如：'D:\CallRecordings'
+
+[general]
+recordings_dir = "recordings"       # 录音归档根目录（按 YYYY/YYYY-MM 自动分层）
+log_level = "info"                  # debug | info | warn | error
+auto_start = false                  # 是否随 Windows 登录自动启动（HKCU\...\Run）
+low_disk_warn_gb = 5                # 磁盘剩余低于此 GB 时托盘弹窗告警（永不自动删文件）
+min_duration_sec = 3.0              # 短于该秒数的极短误触自动丢弃（设为 0 则全部保留）
+grace_period_sec = 10.0             # 通话挂断后等待宽限期（秒），期间若重连则无缝合并为同一份录音
+
+[audio]
+sample_rate = 48000                 # 输出采样率（支持 16000 / 24000 / 44100 / 48000）
+mic_processing = "raw"              # raw（纯原声，不支持时自动降级）| default | communications（启用系统 AEC）
+mic_device_id = ""                  # 留空=自动跟随目标程序麦克风，其次默认通信设备（--list-devices 可查 ID）
+follow_target_mic = true            # 优先锁定目标通话程序实际打开的 eCapture 麦克风端点
+
+[output]
+flac_encoder = "builtin"            # builtin（零依赖内置无损 FLAC）| external（外部 flac.exe）| none（纯 WAV）
+external_flac_path = "flac.exe"     # 仅 flac_encoder = "external" 时生效
+flac_compression_level = 5          # 0..8，默认 5
+keep_wav = false                    # 转为无损 FLAC 后是否同时保留原始 .wav
+write_metadata_json = true          # 输出同名 .json 元数据伴生文件（供后续 AI 使用）
+capture_window_title = true         # 元数据中记录目标程序主窗口标题
+
+[hooks]
+# 录音与 FLAC/JSON 落盘完成后的可选异步命令，支持占位符：{audio_path} {json_path} {app_name} {duration_sec}
+# 例如：post_record_command = 'python C:\AI\transcribe_call.py "{audio_path}" "{json_path}"'
+post_record_command = ""
+
+# ==============================================================================
+# 目标通话/会议程序白名单（不区分大小写，自动涵盖其完整子进程树）
+# trigger:
+#   "capture" (推荐默认) — 目标进程树激活麦克风采集会话时触发（屏蔽铃声与提示音，软件静音不断录）
+#   "render"             — 目标进程树持续渲染音频超过 render_onset_sec 秒时触发（适合纯旁听场景）
+#   "both"               — 同时存在活跃麦克风与渲染会话时触发
+# ==============================================================================
+
+[[targets]]
+exe = "CiscoJabber.exe"
+display_name = "CiscoJabber"
+trigger = "capture"
+
+[[targets]]
+exe = "3CXDesktopApp.exe"
+display_name = "3CX"
+trigger = "capture"
+
+[[targets]]
+exe = "Bria.exe"
+display_name = "Bria"
+trigger = "capture"
+
+[[targets]]
+exe = "Zoom.exe"
+display_name = "Zoom"
+trigger = "capture"
+
+[[targets]]
+exe = "ms-teams.exe"
+display_name = "Teams"
+trigger = "capture"
+
+[[targets]]
+exe = "wemeetapp.exe"
+display_name = "TencentMeeting"
+trigger = "capture"
+
+[[targets]]
+exe = "Feishu.exe"
+display_name = "Feishu"
+trigger = "capture"
+
+[[targets]]
+exe = "Lark.exe"
+display_name = "Lark"
+trigger = "capture"

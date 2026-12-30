@@ -1,0 +1,81 @@
+name: Build and Test CallTap
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  linux-core-tests:
+    name: Linux Core Tests & RFC 9639 FLAC Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ninja and Xiph flac
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build flac
+
+      - name: Configure and build core tests
+        run: |
+          cmake --preset linux-tests
+          cmake --build --preset linux-tests
+
+      - name: Run unit test suite
+        run: ctest --preset linux-tests --output-on-failure
+
+      - name: Verify built-in FLAC output with official Xiph flac
+        run: |
+          flac -t /tmp/calltap_unit_tests/calltap_test_*.flac
+          flac -d -f -s /tmp/calltap_unit_tests/calltap_test_dual.flac -o /tmp/calltap_unit_tests/dec_dual.wav
+          flac -d -f -s /tmp/calltap_unit_tests/calltap_test_extremes.flac -o /tmp/calltap_unit_tests/dec_extremes.wav
+          python3 -c "
+          import wave
+          for n in ['dual', 'extremes']:
+              with wave.open(f'/tmp/calltap_unit_tests/calltap_test_{n}.wav','rb') as a, wave.open(f'/tmp/calltap_unit_tests/dec_{n}.wav','rb') as b:
+                  assert a.getparams()[:4] == b.getparams()[:4]
+                  assert a.readframes(a.getnframes()) == b.readframes(b.getnframes())
+          print('Bit-exact FLAC round-trip verified!')
+          "
+
+  windows-build:
+    name: Windows 11 MSVC x64 Build & Package
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC Developer Environment (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure (windows-release)
+        run: cmake --preset windows-release
+
+      - name: Build CallTap.exe and unit tests
+        run: cmake --build --preset windows-release
+
+      - name: Run Windows unit tests
+        run: ctest --preset windows-release --output-on-failure
+
+      - name: Package portable CallTap-win64.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/CallTap-win64 | Out-Null
+          Copy-Item build/windows-release/CallTap.exe dist/CallTap-win64/CallTap.exe
+          Copy-Item config/CallTap.example.toml dist/CallTap-win64/CallTap.example.toml
+          Copy-Item README.md dist/CallTap-win64/README.md
+          Compress-Archive -Path dist/CallTap-win64/* -DestinationPath CallTap-win64.zip -Force
+          Get-Item dist/CallTap-win64/CallTap.exe, CallTap-win64.zip | Format-Table Name, Length
+
+      - name: Upload CallTap-win64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallTap-win64
+          path: CallTap-win64.zip
+          if-no-files-found: error

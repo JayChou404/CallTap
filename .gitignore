@@ -1,0 +1,15 @@
+build/
+out/
+.vs/
+*.user
+*.suo
+*.pdb
+*.ilk
+*.obj
+*.exe
+*.log
+*.log.*
+recordings/
+CallTap.toml
+.DS_Store
+Thumbs.db
